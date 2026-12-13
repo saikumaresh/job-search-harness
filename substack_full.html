@@ -1,0 +1,45 @@
+<p><img alt="Cover: Y2K has a sequel. Jan 19, 2038. A terminal shows the 32-bit second counter hitting 2147483647 and wrapping to 1901." src="https://raw.githubusercontent.com/saikumaresh/job-search-harness/media-2038/cover-landscape.gif" /></p>
+<p><strong>If you only have a minute:</strong> Unix systems count time as the number of seconds since January 1, 1970. On many older systems that count lives in a signed 32-bit integer, which tops out at 2,147,483,647. That limit is reached at 03:14:07 UTC on January 19, 2038. One second later, the number wraps negative and the clock reads December 1901. Modern 64-bit systems are fine. The risk is in old databases, file formats, embedded devices and code nobody has looked at in years.</p>
+<h3>A sensible choice in the 1970s</h3>
+<p>Early Unix needed a simple way to store time. The answer was elegant: one integer, counting seconds from a fixed starting point. That point was midnight UTC on January 1, 1970, now called the Unix epoch.</p>
+<p>A 32-bit signed integer was the natural size on the machines of the time. It covered about 68 years in each direction. In the 1970s, 2038 felt very far away.</p>
+<p>It is the same trade as Y2K. A sensible size for the time, made by people who did not expect their code to live this long.</p>
+<h3>What actually breaks</h3>
+<p>The largest value a signed 32-bit integer can hold is 2,147,483,647. Add one, and it wraps to -2,147,483,648.</p>
+<p>For a clock, that means 03:14:07 UTC on January 19, 2038 is followed by 20:45:52 UTC on December 13, 1901.</p>
+<p>Anything that compares dates can go wrong. Certificates look expired or not yet valid. Schedules fire at the wrong time. A loan or a warranty ending after 2038 can already be calculated wrongly today, because the date is in the future now.</p>
+<h3>Hasn't this been fixed?</h3>
+<p>Mostly, on modern systems. 64-bit operating systems use a 64-bit time value, which lasts about 292 billion years. The Linux kernel added 64-bit time support for 32-bit systems in 2020, and the GNU C library followed.</p>
+<p>The risk is in everything that did not move:</p>
+<ul>
+<li><strong>Databases and columns.</strong> Some timestamp types and many custom integer columns still store seconds in 32 bits.</li>
+<li><strong>File and wire formats.</strong> A format that reserved 4 bytes for a timestamp stays 4 bytes until someone changes the spec.</li>
+<li><strong>Embedded devices.</strong> Routers, meters, cars and industrial controllers can run for decades on old software.</li>
+<li><strong>Old code paths.</strong> A cast to a 32-bit integer buried in a library can undo a 64-bit system.</li>
+</ul>
+<h3>So what does this mean for engineers?</h3>
+<p>Y2K taught the lesson once. 2038 is the test of whether we learned it.</p>
+<p>Three checks worth running now:</p>
+<ul>
+<li><strong>Search your schemas.</strong> Look for timestamps stored as 32-bit integers, and for any type with a documented 2038 limit.</li>
+<li><strong>Test the boundary.</strong> Feed your system a date after January 19, 2038 and see what comes back.</li>
+<li><strong>Check what lives longest.</strong> Devices and data formats outlive the code that writes them. Start there.</li>
+</ul>
+<p>The cheapest time to fix a date limit is before the date is in any of your records. For anything that runs a 15-year contract, that time has already passed.</p>
+<p>What would your system do with a date in 2039?</p>
+<h3>Quick answers</h3>
+<p><strong>What is the year 2038 problem?</strong>
+Systems that store Unix time as a signed 32-bit integer overflow at 03:14:07 UTC on January 19, 2038, and the date wraps back to 1901.</p>
+<p><strong>Why 1970?</strong>
+Early Unix chose midnight UTC on January 1, 1970 as its starting point, called the Unix epoch.</p>
+<p><strong>Is my computer affected?</strong>
+Modern 64-bit operating systems use 64-bit time and are fine. The risk is in older embedded devices, database columns, file formats and legacy code.</p>
+<p><strong>How is it fixed?</strong>
+By storing time in 64 bits, then checking every format, column and library that still assumes 32.</p>
+<p><em>Sources: Wikipedia, "Year 2038 problem"; Wikipedia, "Unix time"; Linux kernel 5.6 release notes (2020); GNU C Library 2.34 release notes.</em></p>
+<p>Thank you for taking the time to read this article. I hope you found it useful.</p>
+<p>If you enjoyed it, subscribe for more on data engineering and AI in production. 💻✨</p>
+<p>For questions or a deeper discussion, feel free to reach out to me at saikumaresh007@gmail.com. 📧</p>
+<p>Let's connect on LinkedIn: https://www.linkedin.com/in/sai-kumaresh/ 🤝</p>
+<p>I'd love to hear your feedback. Your thoughts and suggestions are always appreciated. 📝👍</p>
+<p>Happy building! 🚀</p>
