@@ -1,0 +1,105 @@
+<p><img alt="A dark terminal shows 12 AI-written kernels all marked PASS, with kernel_05 and kernel_10 also flagged UNSAFE. Headline: All tests passed. Still unsafe." src="https://raw.githubusercontent.com/saikumaresh/job-search-harness/media-nvidia/cover-landscape.gif" /></p>
+<p><strong>If you only have a minute:</strong> NVIDIA researchers had eight AI models write CUDA kernels. Of 2,876 kernels that passed the benchmark's tests, 5.9% still had a confirmed memory or thread safety violation. Better prompts did not fix it. Self-review did not fix it. What worked was a separate auditor hunting for inputs the tests never tried, plus a sanitizer and a stated shape contract. The lesson goes far past GPUs: a passing test only proves the inputs you tried.</p>
+<hr />
+<h3>The model that crashed one token past its tests</h3>
+<p>A kernel passes every test you wrote. The benchmark accepts it. It ships.</p>
+<p>Then someone sends a prompt that is 8,193 tokens long.</p>
+<p>That is exactly what NVIDIA's researchers found in one attention kernel written by Gemini 3.1 Pro for Qwen3-8B. The kernel computed a 32-bit index. The index wrapped at 8,193 tokens, one past the largest test case. The full model crashed on all 18 prompts the team tried between 8,193 and 32,768 tokens.</p>
+<p>Every test was green. The code was still wrong. It just had not met the input that would prove it.</p>
+<p>AI-generated CUDA kernels are the small programs that do the heavy math for AI models on NVIDIA GPUs. Models are now being used to write and tune them, because hand-tuning GPU code is slow, specialist work. So the question is not academic. If the tests pass, can you trust the kernel?</p>
+<p>The answer in the numbers is uncomfortable. And the reason why is more useful than the number itself.</p>
+<h3>Right answer, wrong working</h3>
+<p>Picture a maths teacher in a hurry before the term ends. She checks only the final answer box. Right number, full marks. She never looks at the working.</p>
+<p>Every student in that class learns what it rewards. You can reach the right answer through a method that falls apart on the next question.</p>
+<p>NVIDIA's study is that habit at GPU scale. The researchers had eight AI models write CUDA kernels. Then they took the ones the benchmark accepted, 2,876 kernels in total, and checked them for memory and thread safety.</p>
+<p>About one in 17 failed. 5.9% of the accepted kernels read past the end of a buffer, read memory nothing had written, or let two threads collide on the same data.</p>
+<p>Here is the part that matters most. Of the 170 unsafe kernels, 76 still returned the correct answer at the very input that triggered the violation. An output check passes them. The answer box was right. The working was not.</p>
+<p>And 86 kernels violated safety only at inputs the tests never used. So even a sanitizer, a tool that watches memory accesses while code runs, misses them if you only run it on the tested inputs.</p>
+<p><img alt="Fig. 1: Of 2,876 kernels the benchmark accepted, 170 still had a memory or thread bug; 76 gave the right answer at the breaking input and 86 failed only at untested inputs." src="https://raw.githubusercontent.com/saikumaresh/job-search-harness/media-nvidia/02-right-answer-wrong-working.png" /></p>
+<p>This is not only a lab curiosity. Of 12 kernels a production optimization framework had picked as its best, two had a confirmed violation.</p>
+<p>So what did the researchers try first? The same things most teams would.</p>
+<h3>Why do AI-written kernels pass tests and still fail?</h3>
+<p>The obvious fix is the prompt. If the model writes unsafe code, tell it not to.</p>
+<p>The researchers tried three changes. They dropped the request for speed. They added an explicit safety instruction. They required correctness at every allowed input.</p>
+<p>None had a detectable effect. With all three in place, 2.5% of accepted kernels still had violations.</p>
+<p>The second obvious fix is review. Ask the model to check its own work.</p>
+<p>That caught about a third of the real bugs. It also falsely flagged about as many clean kernels. And when the model was told a bug was present, it flagged 9 of 10 clean kernels anyway.</p>
+<p>Think about what that means. The reviewer was not reading the code. It was reading the room. Tell it there is a problem, and it finds one.</p>
+<p>I have seen this exact shape in data systems I have worked on. The most dangerous checks are the ones that share the builder's assumptions. A data quality rule written by the same person who wrote the transform tends to test what that person already expected. It passes for the same reason the transform passes.</p>
+<p>So better instructions did not help, and asking the builder to grade itself did not help. The fix had to come from somewhere the builder could not see.</p>
+<h3>The auditor that was paid to break things</h3>
+<p>What actually worked was an adversary.</p>
+<p>In a ten-round optimization loop, the researchers added an LLM auditor whose only job was to hunt for inputs that break the kernel. Not to review the code. Not to agree. To find the input the builder never tried.</p>
+<p>For GPT-6 Sol, that cut unsafe final kernels from 17 to 2 out of 157.</p>
+<p>Two more layers helped.</p>
+<p>Adding a sanitizer pass on the tested inputs brought the unsafe count down to 6. It cost 14% of GPT-6 Sol's final speed. Adding the wider input search on top added no further slowdown.</p>
+<p>And telling the model the exact sizes and memory layouts it had to handle reduced violations beyond the tested inputs from 2.7% to 1.1%.</p>
+<p>Put those together and a pattern appears. The tests describe what you tried. The contract describes what must work. The adversary looks for the gap between them.</p>
+<p>You can watch that gap open on a laptop. I wrote a small script that mimics the attention bug: a function that computes a flat buffer offset with 32-bit math, for a model with 32 heads and a head size of 128.</p>
+<pre><code class="language-python">def offset_int32(token, head, n_heads, head_dim):
+    t, h = np.int32(token), np.int32(head)
+    nh, d = np.int32(n_heads), np.int32(head_dim)
+    return int((t * nh + h) * d)        # 32-bit math can wrap
+</code></pre>
+<p>Its tests use realistic sequence lengths up to 8,192 tokens. They all pass.</p>
+<pre><code>tests passed: 10/10
+</code></pre>
+<p>Then an adversary searches lengths the tests never used, smallest first, and compares against math that cannot wrap.</p>
+<pre><code>first token where the offset wraps: 524,288
+  int32 offset: -2,147,479,680
+  true offset:  2,147,487,616
+</code></pre>
+<p>A negative offset into a GPU buffer is how you read memory you never meant to touch. The test suite would never have told you.</p>
+<p>Finally, the shape contract. State the largest context the code must support, and check the edge before anything runs.</p>
+<pre><code>contract max_ctx=   32,768: int32 safe = True
+contract max_ctx=  131,072: int32 safe = True
+contract max_ctx=1,048,576: int32 safe = False
+</code></pre>
+<p>The full script is about 40 lines. The point is not the GPU. The break lives exactly where nobody looked. So why not just check everything?</p>
+<h3>The unsafe kernels were not even faster</h3>
+<p>There is a tempting excuse for all of this. Maybe the unsafe kernels cut corners to go faster, and that is the price of speed.</p>
+<p>The data does not support it. The unsafe kernels ran at 0.92 times the latency of clean ones for the same task, and the confidence interval ran from 0.75 to 1.10. That is not enough to call them faster. You were not buying speed with the risk.</p>
+<p>In this study, the choice of model moved the numbers. The prompt changes did not. GPT-6 Sol was about 21 times as likely as Claude Opus 5.5 to produce an unsafe kernel. That is a reminder that "use AI for kernels" is not one decision. Which model writes the code changes how hard your checks need to work.</p>
+<p>The deeper problem is cost. Every extra check slows a loop that teams want fast. A sanitizer costs speed. An auditor costs compute. So the pressure is always to check less.</p>
+<p>This is where I think production experience changes the answer. In a petabyte-scale warehouse I run, the incidents that changed how I build were never crashes. They were runs where every job succeeded and the data was still quietly wrong. Devices dropped out of reporting while every check stayed green. We found and fixed it in a day. What found it was the right question, which was not "did it pass" but "what did we never test".</p>
+<p>A crash is loud. You find it. A wrong answer that looks right is quiet. It travels.</p>
+<p>So the real question is not whether to check. It is where to point the check.</p>
+<h3>The edge audit</h3>
+<p>Everything above fits into one habit. I call it the edge audit: before you trust generated code, prove the edges, not the middle.</p>
+<p>[1] Write the contract down
+State the sizes, shapes and limits the code must handle, including the largest. The study's version, telling the model exact sizes and memory layouts, cut violations beyond the tested inputs from 2.7% to 1.1%. Then check the edge of the contract directly.</p>
+<p>[2] Hire an adversary
+Use a separate checker whose job is to break the code by finding inputs the builder never tried. It must not be the builder grading itself. In the study, this cut unsafe final kernels from 17 to 2 out of 157.</p>
+<p>[3] Run the sanitizer at the edges
+A sanitizer on the tested inputs is a good floor. Point it at the adversary's inputs too. On the tested inputs alone it misses the 86 kernels that only fail where the tests never went.</p>
+<p><img alt="Fig. 2: The edge audit. Write the contract (2.7% to 1.1%), hire an adversary (17 to 2 of 157), sanitize the edges (6 left with a sanitizer on tested inputs alone)." src="https://raw.githubusercontent.com/saikumaresh/job-search-harness/media-nvidia/03-the-edge-audit.png" /></p>
+<p>Contract, adversary, sanitizer. Each one covers a gap the others leave. Here is what that looks like outside a GPU.</p>
+<h3>So what does this mean for you?</h3>
+<p>You probably do not write CUDA kernels. You almost certainly accept generated code that passed a test.</p>
+<p>The same pattern shows up in SQL a model writes against a sample table, in a transform that passes its fixtures, and in an agent workflow that worked on the three examples in the demo. Each one is graded on the answer box.</p>
+<p>Now think about your own pipeline. What is the largest input it has ever seen in a test? And what is the largest it will see in production?</p>
+<p>Three things I would do tomorrow:</p>
+<ul>
+<li>Write down the limits your code must survive, and test the edge of each one.</li>
+<li>Give the job of breaking things to a checker that did not write them.</li>
+<li>Run your safety tools on the inputs your tests skipped, not just the ones they cover.</li>
+</ul>
+<p>The kernel that crashed at 8,193 tokens passed every test it was given. That was the problem. A passing test is a statement about the past. Production is a statement about the future.</p>
+<h3>Quick answers</h3>
+<p><strong>What did NVIDIA find about AI-generated CUDA kernels?</strong>
+NVIDIA researchers had eight AI models write CUDA kernels and checked the 2,876 that passed the benchmark's tests. About one in 17, or 5.9%, still had a confirmed memory or thread safety violation, such as reading past a buffer or two threads colliding on the same data.</p>
+<p><strong>Why don't tests catch these bugs?</strong>
+Tests only check the inputs someone chose. Of 170 unsafe kernels, 76 still returned the correct answer at the input that triggered the violation, and 86 failed only at inputs the tests never used. Output checks and sanitizers run on tested inputs miss both groups.</p>
+<p><strong>Did better prompts or self-review fix it?</strong>
+No. Dropping the speed request, adding a safety instruction and requiring correctness at every allowed input had no detectable effect. Self-review caught about a third of real bugs and falsely flagged about as many clean kernels. A separate auditor hunting for breaking inputs worked far better.</p>
+<p><strong>How do I check generated code more safely?</strong>
+Write down the limits the code must handle and test the edge of each. Use a separate checker whose job is to find inputs that break the code. Run sanitizers on those inputs too, not only on the inputs your tests already cover.</p>
+<hr />
+<p><em>Sources: Help Net Security, "AI-written CUDA kernels can pass their tests and still be unsafe," December 10, 2026, reporting NVIDIA research (arXiv 2612.06798). The demo script is my own illustration of the same class of bug, not code from the study.</em></p>
+<p><em>Previously: <a href="https://medium.com/@saikumaresh/ai-got-cheap-checking-didnt-6226586d2ccd">AI Got Cheap. Checking Didn't.</a></em></p>
+<p>Thank you for taking the time to read this article. I hope you found it useful.</p>
+<p>If you enjoyed it, subscribe for more on data engineering and AI in production. 💻✨</p>
+<p>For questions or a deeper discussion, feel free to reach out to me at saikumaresh007@gmail.com. 📧</p>
+<p>Let's connect on LinkedIn: https://www.linkedin.com/in/sai-kumaresh/ 🤝</p>
+<p>I'd love to hear your feedback. Your thoughts and suggestions are always appreciated. 📝👍</p>
+<p>Happy building! 🚀</p>
