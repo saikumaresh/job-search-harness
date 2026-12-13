@@ -1,5 +1,5 @@
 <p><img alt="Cover: Four agents. One task. One file. A terminal shows HANDOFF.md: Claude Code designed it, limit hit; Codex built it, picked up; Cursor tested it, passed; a local model shipped it, done." src="https://raw.githubusercontent.com/saikumaresh/job-search-harness/media-relay/cover-landscape.gif" /></p>
-<p><strong>If you only have a minute:</strong> AI coding agents hit usage limits, and they hit them in the middle of real work. The fix is not a bigger plan. It is moving the memory out of the chat and into the repo. One <code>AGENTS.md</code> that every agent reads, one <code>HANDOFF.md</code> that works as a baton, and git as the source of truth. Write the baton at 90% of your limit, not 100%. Then Claude Code, Codex, Gemini CLI, Cursor or a free local model can pick up exactly where the last one stopped. I built a small open-source kit for it: <a href="https://github.com/saikumaresh/agent-relay">agent-relay</a>.</p>
+<p><strong>If you only have a minute:</strong> AI coding agents hit usage limits, and they hit them in the middle of real work. The fix is not a bigger plan. It is moving the memory out of the chat and into the repo. One AGENTS.md that every agent reads, one HANDOFF.md that works as a baton, and git as the source of truth. Write the baton at 90% of your limit, not 100%. Then Claude Code, Codex, Gemini CLI, Cursor or a free local model can pick up exactly where the last one stopped. I built a small open-source kit for it: <a href="https://github.com/saikumaresh/agent-relay">agent-relay</a>.</p>
 <hr />
 <h3>Four agents, one task</h3>
 <p>Claude designed it. Codex built it. Cursor tested it. A free model on my laptop shipped it.</p>
@@ -23,7 +23,7 @@
 <p>So the question is not "which agent is best". It is "what does the baton look like".</p>
 <h3>The baton: three files and one rule</h3>
 <p><strong>[1] AGENTS.md: the rules every agent reads</strong></p>
-<p>This is the project brief: what the repo is, how to run tests, what never to do. Codex reads <code>AGENTS.md</code> natively. Recent versions of Claude Code read it too when there is no <code>CLAUDE.md</code>, and if you already have a <code>CLAUDE.md</code>, one line, <code>@AGENTS.md</code>, imports it. Gemini CLI works the same way through <code>GEMINI.md</code>.</p>
+<p>This is the project brief: what the repo is, how to run tests, what never to do. Codex reads AGENTS.md natively. Recent versions of Claude Code read it too when there is no CLAUDE.md, and if you already have a CLAUDE.md, one line, @AGENTS.md, imports it. Gemini CLI works the same way through GEMINI.md.</p>
 <p>Write the rules once. Every agent loads the same ones.</p>
 <p><strong>[2] HANDOFF.md: the baton itself</strong></p>
 <p>Not a transcript. A brief, with seven short sections:</p>
@@ -38,23 +38,23 @@
 </ul>
 <p>The "Decisions" line matters most. Without it, a fresh agent often "fixes" the thing you chose on purpose.</p>
 <p><strong>[3] Git: the truth</strong></p>
-<p>The brief says what the last agent believed. Git says what actually happened. A turn that died on a usage limit may still have written half a file. So the first job of every new agent is to run <code>git status</code> and <code>git diff</code>, and trust the diff when the two disagree.</p>
+<p>The brief says what the last agent believed. Git says what actually happened. A turn that died on a usage limit may still have written half a file. So the first job of every new agent is to run git status and git diff, and trust the diff when the two disagree.</p>
 <p><strong>The rule: write the baton at 90%, not 100%</strong></p>
-<p>This is the part everyone misses. An agent that has hit its limit cannot write anything. So the handoff has to happen before the wall, while the agent still has its full context. I put this rule inside <code>AGENTS.md</code> itself, so every agent follows it without being told: near the limit, stop, rewrite <code>HANDOFF.md</code>, commit.</p>
+<p>This is the part everyone misses. An agent that has hit its limit cannot write anything. So the handoff has to happen before the wall, while the agent still has its full context. I put this rule inside AGENTS.md itself, so every agent follows it without being told: near the limit, stop, rewrite HANDOFF.md, commit.</p>
 <h3>The relay ladder</h3>
 <p>Once the baton exists, the next runner can be almost anyone.</p>
-<p><strong>Rung 1: same tool, next window.</strong> If the task can wait for the reset, wait. Same agent, same habits, and it reads <code>HANDOFF.md</code> on return.</p>
-<p><strong>Rung 2: another vendor.</strong> Codex, Claude Code, Gemini CLI, Cursor. Different strengths are a feature here. Plenty of engineers already plan in one tool and review in another. With a shared <code>AGENTS.md</code>, that stops being a copy and paste job.</p>
-<p><strong>Rung 3: a local model.</strong> This is the one most people have not tried. Ollama can now start Claude Code or Codex on a model running on your own machine in one command, <code>ollama launch claude</code> or <code>ollama launch codex</code>. No limit, no bill, and your code never leaves the laptop.</p>
+<p><strong>Rung 1: same tool, next window.</strong> If the task can wait for the reset, wait. Same agent, same habits, and it reads HANDOFF.md on return.</p>
+<p><strong>Rung 2: another vendor.</strong> Codex, Claude Code, Gemini CLI, Cursor. Different strengths are a feature here. Plenty of engineers already plan in one tool and review in another. With a shared AGENTS.md, that stops being a copy and paste job.</p>
+<p><strong>Rung 3: a local model.</strong> This is the one most people have not tried. Ollama can now start Claude Code or Codex on a model running on your own machine in one command, ollama launch claude or ollama launch codex. No limit, no bill, and your code never leaves the laptop.</p>
 <p>Be honest about rung 3, though. Local models are slower and weaker than frontier ones. Running Claude Code on a non-Claude model works through Ollama, but Anthropic does not support it. You must raise the model's context length, or the agent runs out of room fast, because coding agents carry large system prompts of their own. A 24 GB laptop runs a mid-size coding model comfortably. The biggest ones want more memory.</p>
 <p>Where local shines is exactly the end of a relay. Finish a clearly written next step. Write the tests. Clean up docs. Fix the lint. Work a frontier model would be wasted on anyway.</p>
 <h3>The kit</h3>
 <p>I wrapped this into a small open-source kit, <a href="https://github.com/saikumaresh/agent-relay">agent-relay</a>.</p>
-<p><code>setup.sh</code> adds <code>AGENTS.md</code> and <code>HANDOFF.md</code> to your repo and makes <code>CLAUDE.md</code> and <code>GEMINI.md</code> import the shared rules.</p>
-<p><code>relay.sh</code> does the handoff in one command:</p>
+<p>setup.sh adds AGENTS.md and HANDOFF.md to your repo and makes CLAUDE.md and GEMINI.md import the shared rules.</p>
+<p>relay.sh does the handoff in one command:</p>
 <pre><code class="language-bash">relay.sh codex &quot;Claude hit the 5-hour limit mid auth refactor&quot;
 </code></pre>
-<p>It appends a live git snapshot to <code>HANDOFF.md</code> (branch, uncommitted changes, last commits), then starts the next agent with one instruction: read <code>AGENTS.md</code> and <code>HANDOFF.md</code>, check the diff, run the tests, continue from the next step. Swap <code>codex</code> for <code>claude</code>, <code>gemini</code>, <code>opencode</code>, <code>cursor</code> or <code>local</code>.</p>
+<p>It appends a live git snapshot to HANDOFF.md (branch, uncommitted changes, last commits), then starts the next agent with one instruction: read AGENTS.md and HANDOFF.md, check the diff, run the tests, continue from the next step. Swap codex for claude, gemini, opencode, cursor or local.</p>
 <p>There are other good tools for this, and some apps now warn you as you approach a limit and offer to continue in another agent. Use whichever fits. The files are the part that matters, and they work with all of them.</p>
 <h3>What I would check in your setup this week</h3>
 <p>When I led a team taking a multi-agent platform to production, the hardest problems were never about one agent's intelligence. They were about state: what an agent knows, where it is written down, and who can pick it up when that agent stops. Coding agents are the same problem on your laptop.</p>
@@ -69,11 +69,11 @@
 <p>What do you do today when your AI agent hits its limit mid-task?</p>
 <h3>Quick answers</h3>
 <p><strong>What should I do when Claude Code hits its usage limit?</strong>
-Have the agent write a <code>HANDOFF.md</code> with the goal, what is done, the next step, failing tests and key decisions, ideally before the limit. Commit it, then start another agent such as Codex, which reads <code>AGENTS.md</code> and <code>HANDOFF.md</code> and continues.</p>
+Have the agent write a HANDOFF.md with the goal, what is done, the next step, failing tests and key decisions, ideally before the limit. Commit it, then start another agent such as Codex, which reads AGENTS.md and HANDOFF.md and continues.</p>
 <p><strong>Do Codex and Claude Code read the same instruction file?</strong>
-Codex reads <code>AGENTS.md</code>. Recent Claude Code versions read <code>AGENTS.md</code> when no <code>CLAUDE.md</code> exists, and a <code>CLAUDE.md</code> containing <code>@AGENTS.md</code> imports it otherwise.</p>
+Codex reads AGENTS.md. Recent Claude Code versions read AGENTS.md when no CLAUDE.md exists, and a CLAUDE.md containing @AGENTS.md imports it otherwise.</p>
 <p><strong>Can I run Claude Code or Codex on a local model?</strong>
-Yes, through Ollama with <code>ollama launch claude</code> or <code>ollama launch codex</code>. Claude Code on non-Claude models is not supported by Anthropic, and you should raise the context length to at least 32k to 64k.</p>
+Yes, through Ollama with ollama launch claude or ollama launch codex. Claude Code on non-Claude models is not supported by Anthropic, and you should raise the context length to at least 32k to 64k.</p>
 <p><strong>Why not just paste the old chat into the new agent?</strong>
 Transcripts are long, noisy and sometimes wrong about what actually changed. A short brief plus the git diff is smaller, clearer and accurate.</p>
 <p><em>Sources: Codex AGENTS.md documentation; Claude Code memory documentation; Ollama integration guides for Claude Code and Codex; Happier, Maude and aq.dev guides on switching between Claude Code and Codex (2026). Facts as of December 13, 2026.</em></p>
