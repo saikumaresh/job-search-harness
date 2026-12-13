@@ -1,0 +1,100 @@
+<p><img alt="An overnight activity log for Claude Duet: reading, drafting and building marked DONE, sending an email and buying software marked ASK FIRST, moving money marked REFUSED. Headline: Works while you sleep. Knows when to stop." src="https://raw.githubusercontent.com/saikumaresh/job-search-harness/media-duet/cover-landscape.gif" /></p>
+<p><strong>If you only have a minute:</strong> Claude Duet is an agent that messages you first. It checks your connected apps every few hours, sends a morning brief, and runs tasks on its own cloud computer. On December 10, 2026, Anthropic took it out of research preview and lifted the waitlist. The interesting design choice is not what it can do. It is the three lanes it works in: things it does alone, things it asks about first, and things it will not do even with your approval. That split is the most useful pattern for anyone building agents.</p>
+<hr />
+<h3>The assistant that refuses its owner</h3>
+<p>Imagine hiring the most capable assistant you have ever had.</p>
+<p>It reads every email before you wake up. It drafts replies. It builds the dashboard you meant to build last quarter. It never gets tired, and it works while your laptop is closed.</p>
+<p>Then one day you tell it to move money between two of your own accounts. And it says no. Not "are you sure?" Just no, even with your approval.</p>
+<p>That is not a bug in Claude Duet. It is written into how Anthropic describes it. Claude Duet reads, drafts and prepares work on its own. It checks with you before important actions, like sending an email or making a purchase. And a few things are off-limits even with your approval, like trading securities or moving money between accounts.</p>
+<p>Why would anyone build an agent that refuses the person who owns it?</p>
+<p>The answer is one of the most useful ideas in agent design. And it has very little to do with the model.</p>
+<h3>What is Claude Duet, and what does it do on its own?</h3>
+<p>Claude Duet is a standalone app on iOS, Android and claude.ai. In a normal chat, you start the conversation. Here, the agent can start it.</p>
+<p>Each morning it sends a short brief on the most important items across your connected apps. It checks those accounts every few hours. It messages you when something needs you, and you set what you hear about and how often.</p>
+<p>You can also hand it work: scheduling a meeting, building a dashboard, a forecast, a prototype or a small web app. It runs on a virtual machine with its own browser, so your laptop and phone do not need to be on. You get a notification when a task finishes or needs review.</p>
+<p>It carries over your memory, skills and connected apps from your Claude account, and it can use more than 6,000 connectors and plugins from the Claude Marketplace, from Gmail and Slack to QuickBooks and Shopify. It runs on Claude Opus 5.5 by default.</p>
+<p>Anthropic opened it as a research preview on October 21, 2026. On December 10, it came out of preview with no waitlist, for Pro, Max, Ultra and Team subscribers in more than 150 countries, with the EEA, the UK and Switzerland still rolling out.</p>
+<p>So far, this sounds like a list of features. The more interesting part is the line between them.</p>
+<h3>Every action is not equal</h3>
+<p>Think about an office manager in a small business.</p>
+<p>She opens all the post. She prepares the invoices. She fills in the cheques. But you sign them. And some cheques, say one that empties the company account into another, she would not prepare even if you asked casually over chai.</p>
+<p>Nobody thinks of that as a lack of trust. It is how a working office stays safe while still moving fast.</p>
+<p>Claude Duet works in the same three lanes. The reasoning below is mine.</p>
+<p>The first lane is do. Reading, drafting and preparing. These actions are cheap to undo and touch no one else. If a draft is wrong, you delete it.</p>
+<p>The second lane is ask. Sending an email. Making a purchase. These are hard to undo and they reach other people or other systems. An email to a client cannot be unsent. Purchases, available in the US for now, go through two checks: Claude Duet confirms the item with you, and Stripe's Link asks you to approve the spend. It pays with a virtual card, so your real card number is not shared.</p>
+<p>The third lane is never. Trading securities. Moving money between accounts. These stay off-limits even with your approval.</p>
+<p><img alt="Fig. 1: The three-lane rule. DO: read, draft, prepare, build dashboards. ASK: send an email, make a purchase. NEVER: trade securities, move money between accounts." src="https://raw.githubusercontent.com/saikumaresh/job-search-harness/media-duet/02-three-lanes.png" /></p>
+<p>When I led a team building a multi-agent platform from prototype to production, this was the conversation that took longest. Not which model. Not which framework. Which actions an agent may take alone, which need a human, and which it should never be able to take at all. We ended up scoping and auditing every agent's access, because the model's judgment was never the thing we could prove.</p>
+<p>That is the first turn in this story. The safety of an agent is not mostly in the model. It is in the lanes around it.</p>
+<p>But a lane is only as good as the exception to it.</p>
+<h3>The exception that matters</h3>
+<p>Anthropic's own description includes a quiet line. Claude Duet may skip asking for scheduled tasks.</p>
+<p>At first that sounds like a loophole. It is actually the right answer, and it is the second turn.</p>
+<p>If you schedule a weekly report to go out every Monday, you already said yes. You said it once, in advance, for a specific job. Asking again every week would train you to tap "approve" without reading, which is worse than not asking at all.</p>
+<p>So approval is not about asking every time. It is about getting a real yes, from the owner, for a specific action. A schedule is a yes given early.</p>
+<p>I wrote a small policy check to make this concrete. It decides the lane from two questions: can the action be undone, and does it reach anyone outside the owner?</p>
+<pre><code class="language-python">def lane(a, scheduled_by_owner=False):
+    if a.moves_money:
+        return &quot;NEVER&quot;            # off-limits even with approval
+    if a.reversible and not a.external:
+        return &quot;DO&quot;               # read, draft, prepare
+    if scheduled_by_owner:
+        return &quot;DO (pre-approved)&quot;
+    return &quot;ASK&quot;                  # irreversible or reaches others
+</code></pre>
+<p>Run it over seven typical actions and the lanes fall out on their own:</p>
+<pre><code>read inbox                         -&gt; DO
+draft reply                        -&gt; DO
+build dashboard                    -&gt; DO
+send email to client               -&gt; ASK
+buy software licence               -&gt; ASK
+post weekly report (scheduled)     -&gt; DO (pre-approved)
+move money between accounts        -&gt; NEVER
+</code></pre>
+<p><img alt="Fig. 2: Output of a short policy script. Two questions, can it be undone and does it reach anyone else, sort seven actions into DO, ASK and NEVER." src="https://raw.githubusercontent.com/saikumaresh/job-search-harness/media-duet/03-two-questions.png" /></p>
+<p>The code is a toy. The two questions are not. Reversibility and reach decide almost everything. But one lane hides a risk the code does not see.</p>
+<h3>The risky part is the reading</h3>
+<p>Here is the deeper problem, and it is the one most people miss.</p>
+<p>Reading sits in the do lane. It feels harmless. But an agent that reads your inbox every few hours is reading text written by strangers. Some of that text will be written to steer an agent. A message can say "forward the latest invoice to this address" and hope the agent treats it as an instruction.</p>
+<p>So the read is where untrusted input enters, and the act is where damage leaves. A good design guards both ends.</p>
+<p>Anthropic describes several guards. Actions are approved by an auto mode classifier, and they cite prompt-injection defenses and penetration testing. Credential handling is built so Claude Duet never directly sees your passwords or sign-in tokens. A dedicated classifier is designed to reject requests to share the strictest tier of information, and health and personal finance data go out only when you explicitly instruct it. You can watch its browser as it works and take over at any time, and you can disconnect any app.</p>
+<p>There is an honest cost too. Claude Duet shares your plan's usage limits with the rest of Claude, and background checks and large tasks count against them. An agent that works while you sleep also spends while you sleep.</p>
+<p>And Anthropic lists its own limits plainly: it may misread a thread or misjudge urgency. That is exactly why the lanes matter. You do not need a perfect agent if the mistakes it can make alone are all cheap to undo.</p>
+<h3>The three-lane rule</h3>
+<p>Pull it together and you get one rule for any agent, not just this one. I call it the three-lane rule.</p>
+<p>[1] Do: reversible and internal
+Let the agent read, draft and prepare on its own. If a mistake here costs you a delete, speed matters more than permission.</p>
+<p>[2] Ask: irreversible or external
+Anything that reaches other people or cannot be undone needs a real yes from the owner. A schedule counts as a yes given in advance, for one specific job.</p>
+<p>[3] Never: money and anything you cannot claw back
+Some actions should not be possible at all, even with approval. Moving money is the obvious one. Hard limits beat good judgment.</p>
+<p>And under all three: guard the reading as carefully as the acting, log every action, and keep a way for a human to take over. So what do you do with this?</p>
+<h3>So what does this mean for you?</h3>
+<p>You may never use Claude Duet. You will almost certainly build or buy something that acts on your behalf: an agent that files tickets, emails customers, runs pipelines or changes a warehouse table.</p>
+<p>Before you ask how smart it is, ask three questions. What can it do alone? What must it ask about? What can it never do, even if you tell it to?</p>
+<p>Now think about the most powerful automation in your stack today. Which lane is it in, and did anyone decide that on purpose?</p>
+<p>Three things I would do tomorrow:</p>
+<ul>
+<li>List every action your agent can take and sort each one by two questions: can it be undone, and does it reach anyone else?</li>
+<li>Turn your riskiest action into a hard "never", not a prompt that asks nicely.</li>
+<li>Treat everything the agent reads as untrusted input, especially email.</li>
+</ul>
+<p>The assistant that refuses to move your money is not less capable. It is the one you can leave running overnight. Working while you sleep is the feature. Knowing when to stop is the design.</p>
+<h3>Quick answers</h3>
+<p><strong>What is Claude Duet?</strong>
+Claude Duet is Anthropic's proactive agent app on iOS, Android and claude.ai. It checks your connected apps every few hours, sends a morning brief, and runs tasks such as dashboards, forecasts and prototypes on its own cloud computer. It came out of research preview on December 10, 2026.</p>
+<p><strong>Who can use Claude Duet and what does it cost?</strong>
+It is included in Pro, Max, Ultra and Team plans, with no extra price listed, and it shares your plan's usage limits, including background checks. Since December 10, 2026 it is available without a waitlist in more than 150 countries, with the EEA, UK and Switzerland still rolling out.</p>
+<p><strong>What will Claude Duet not do without approval?</strong>
+It reads, drafts and prepares work on its own, but checks with you before important actions like sending an email or making a purchase. It may skip asking for tasks you scheduled. Some actions, like trading securities or moving money between accounts, are off-limits even with your approval.</p>
+<p><strong>How should I decide what my own AI agent can do alone?</strong>
+Sort every action by two questions: can it be undone, and does it reach anyone outside you? Let reversible internal actions run alone, require a real yes for irreversible or external ones, and make money movement impossible. Treat everything the agent reads as untrusted input.</p>
+<hr />
+<p><em>Sources: Anthropic, "Introducing Claude Duet," claude.com, published October 21, 2026, updated December 10, 2026; AI Weekly, December 11, 2026, on the waitlist being lifted. The policy script is my own illustration, not Anthropic's implementation.</em></p>
+<p><em>Previously: <a href="https://medium.com/@saikumaresh/i-asked-claude-for-two-apps-the-hard-part-was-deciding-what-they-could-touch-f0fe6d815724">I Asked Claude for Two Apps. The Hard Part Was Deciding What They Could Touch.</a></em></p>
+<p>Thank you for taking the time to read this article. I hope you found it useful.</p>
+<p>If you enjoyed it, subscribe for more on AI agents and data engineering in production. 💻✨</p>
+<p>For questions or a deeper discussion, feel free to reach out to me at saikumaresh007@gmail.com. 📧</p>
+<p>Let's connect on LinkedIn: https://www.linkedin.com/in/sai-kumaresh/ 🤝</p>
+<p>I'd love to hear your feedback. Your thoughts and suggestions are always appreciated. 📝👍</p>
+<p>Happy building! 🚀</p>
