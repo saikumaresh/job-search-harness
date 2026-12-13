@@ -1,0 +1,42 @@
+<p><img alt="Cover: Two digits saved memory. Then cost billions. A terminal shows 1968 stored as 68, 1999 as 99, 2000 as 00, and the computer reading 00 as 1900." src="https://raw.githubusercontent.com/saikumaresh/job-search-harness/media-y2k/cover-landscape.gif" /></p>
+<p><strong>If you only have a minute:</strong> In the 1950s and 1960s, computer memory was scarce and expensive, so programmers stored years with two digits: 1968 became 68. It saved real money. But it meant 2000 would be stored as 00, and many programs would read that as 1900. Fixing it before January 1, 2000 cost an estimated $400 to $600 billion worldwide. The lesson for anyone who designs data: a shortcut in a schema outlives the reason it was made.</p>
+<h3>A good decision, at the time</h3>
+<p>Today a byte is almost free. In the 1960s it was not.</p>
+<p>Early core memory cost around a dollar per bit. Popular business machines like the IBM 1401 shipped with as little as a few thousand characters of memory. Data lived on punched cards with 80 columns, and every column counted.</p>
+<p>So programmers made a sensible trade. Why store "19" in every date when every date started with 19? Write 68 instead of 1968. Across millions of records, that saved real money.</p>
+<p>It was not a mistake. It was a cost decision.</p>
+<h3>The problem nobody planned for</h3>
+<p>The trade only worked as long as the century did not change.</p>
+<p>Store 2000 as 00, and a program comparing years thinks 00 comes before 99. Interest calculations, expiry dates, ages and schedules can all go wrong. A span from 1998 to 2005 could come out as 93 years, or as minus 7.</p>
+<p>People did warn about it. Bob Bemer, one of the developers of COBOL, argued for four-digit years long before 2000.</p>
+<p>But two things happened. Memory got cheap, and the old data and code did not go away. New systems had to read old records, so they kept the two-digit format to stay compatible. The shortcut did not fade out. It spread.</p>
+<h3>The cleanup</h3>
+<p>By the late 1990s, companies and governments were checking millions of lines of code by hand. Estimates for the worldwide cost of preparation ran from about $400 billion to $600 billion.</p>
+<p>On January 1, 2000, very little went wrong. Some people concluded the whole thing was hype. Most engineers who did the work argue the opposite: it was quiet because the fixing happened in time.</p>
+<h3>So what does this mean for engineers?</h3>
+<p>Y2K is a data modelling story.</p>
+<p>Every schema makes trade-offs that look obvious today: a 32-bit ID, a short code, a timestamp without a time zone, a field sized for current volumes. Each one is cheap now and expensive the day the assumption breaks.</p>
+<p>Three habits I use:</p>
+<ul>
+<li><strong>Write the assumption down.</strong> "Year fits in two digits" should live in a comment or a data contract, not in someone's head.</li>
+<li><strong>Test the edge, not the middle.</strong> Try the year 2000, the max ID, the empty string, the date after the boundary.</li>
+<li><strong>Plan the migration before you need it.</strong> Shortcuts get copied into every system that reads the data. The longer you wait, the more places you have to fix.</li>
+</ul>
+<p>And the next one is already scheduled. Many systems count time as seconds since January 1, 1970, stored in a signed 32-bit number. That runs out on January 19, 2038. Same story, different digits.</p>
+<p>What is the two-digit year hiding in your schema?</p>
+<h3>Quick answers</h3>
+<p><strong>Why did programmers use two-digit years?</strong>
+Memory and storage were very expensive in the 1950s and 1960s, so dropping "19" from every date saved real money across millions of records.</p>
+<p><strong>How much did Y2K cost to fix?</strong>
+Estimates for worldwide preparation ranged from about $400 billion to $600 billion.</p>
+<p><strong>Was Y2K a hoax?</strong>
+No. Very little broke on January 1, 2000, largely because the remediation work was done in advance.</p>
+<p><strong>What is the 2038 problem?</strong>
+Systems that store time as seconds since 1970 in a signed 32-bit integer overflow on January 19, 2038, a Y2K-style limit with different numbers.</p>
+<p><em>Sources: Wikipedia, "Year 2000 problem"; EBSCO Research Starters, "Y2K Crisis"; US Senate Special Committee on the Year 2000 Technology Problem report (1999); FindLaw, "So, What's the (Y2K) Problem?".</em></p>
+<p>Thank you for taking the time to read this article. I hope you found it useful.</p>
+<p>If you enjoyed it, subscribe for more on data engineering and AI in production. 💻✨</p>
+<p>For questions or a deeper discussion, feel free to reach out to me at saikumaresh007@gmail.com. 📧</p>
+<p>Let's connect on LinkedIn: https://www.linkedin.com/in/sai-kumaresh/ 🤝</p>
+<p>I'd love to hear your feedback. Your thoughts and suggestions are always appreciated. 📝👍</p>
+<p>Happy building! 🚀</p>
